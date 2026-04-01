@@ -9,6 +9,6 @@ class GenerationTaskSource:
         self.count = count
 
     def get_tasks(self) -> list[Task]:
-        tasks = [Task(id=str(i), title=f"task №{i}", priority=(i%10 + 1)) for i in range(1, self.count+1)]
+        tasks = [Task(id=f"gen_{str(i)}", title=f"task №{i}", priority=(i%10 + 1)) for i in range(1, self.count+1)]
         logger.info(f"Сгенерировано {len(tasks)} задач")
         return tasks

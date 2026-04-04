@@ -15,6 +15,16 @@ class TaskQueue:
         self._tasks.append(task)
         logger.info(f"Задача {task.id} успешно добавлена")
 
+    def remove(self, task_id: str) -> bool:
+        task = self.get_task(task_id)
+        if task:
+            self._tasks.remove(task)
+            logger.info(f"Задача {task_id} удалена")
+            return True
+
+        logger.warning(f"Попытка удалить несуществующую задачу")
+        return False
+
     def __iter__(self) -> Iterator[Task]:
         for task in self._tasks:
             yield task

@@ -1,5 +1,4 @@
 import pytest
-import types
 from src.models import Task, TaskStatus, ValidationError
 from src.task_queue import TaskQueue
 
@@ -39,13 +38,19 @@ def test_duplicate_id_error(queue):
     with pytest.raises(ValidationError, match="уже существует"):
         queue.add(Task(id="67", title="Duplicate", priority=1))
 
-def test_get_task_success(queue):
+def test_get_task(queue):
     task = queue.get_task("52")
     assert task is not None
     assert task.title == "Second Task"
 
 def test_get_task_not_found(queue):
     assert queue.get_task("666") is None
+
+def test_remove_task(queue):
+    assert len(queue) == 3
+    assert queue.remove("52") is True
+    assert len(queue) == 2
+    assert queue.get_task("52") is None
 
 def test_aggregation_compatibility(queue):
     total_priority = sum(t.priority for t in queue)

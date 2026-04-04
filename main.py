@@ -11,9 +11,10 @@ def print_menu():
     print("2. Фильтр по приоритету")
     print("3. Фильтр по статусу")
     print("4. Найти по ID")
-    print("5. Статистика")
-    print("6. Добавить задачу вручную")
-    print("7. Сменить статус задачи")
+    print("5. Сменить статус задачи")
+    print("6. Добавить задачу")
+    print("7. Удалить задачу")
+    print("8. Статистика")
     print("0. Выход")
     print("-" * 32)
 
@@ -80,11 +81,11 @@ def filter_by_status(queue: TaskQueue):
 
 
 def change_status(queue: TaskQueue):
-    tid = input("Введите ID задачи для смены статуса: ").strip()
-    task = queue.get_task(tid)
+    task_id = input("Введите ID задачи для смены статуса: ").strip()
+    task = queue.get_task(task_id)
 
     if not task:
-        print(f"Ошибка: Задача с ID {tid} не найдена")
+        print(f"Ошибка: Задача с ID {task_id} не найдена")
         return
 
     print(f"Текущий статус: {task.status.value}")
@@ -97,7 +98,7 @@ def change_status(queue: TaskQueue):
         if 1 <= choice <= len(statuses):
             new_status = statuses[choice - 1]
             task.set_status(new_status)
-            print(f"Статус задачи {tid} успешно изменен на {new_status.value}")
+            print(f"Статус задачи {task_id} успешно изменен на {new_status.value}")
         else:
             print("Неверный выбор")
     except (ValueError, ValidationError) as e:
@@ -142,16 +143,23 @@ def main():
                     print(f"Задача не найдена")
 
             case "5":
-                total_priority = sum(task.priority for task in queue)
-                average_priority = total_priority / len(queue) if len(queue) != 0 else 0
-                print(f"Количество задач: {len(queue)}")
-                print(f"Средний приоритет задач: {average_priority}")
+                change_status(queue)
 
             case "6":
                 add_task(queue)
 
             case "7":
-                change_status(queue)
+                task_id = input("Введите ID задачи для удаления: ").strip()
+                if queue.remove(task_id):
+                    print(f"Задача {task_id} удалена")
+                else:
+                    print(f"Ошибка: задача с ID {task_id} не существует")
+
+            case "8":
+                total_priority = sum(task.priority for task in queue)
+                average_priority = total_priority / len(queue) if len(queue) != 0 else 0
+                print(f"Количество задач: {len(queue)}")
+                print(f"Средний приоритет задач: {average_priority}")
 
             case "0":
                 print("Выход")
@@ -160,7 +168,6 @@ def main():
             case _:
                 print("Неверный выбор")
 
-# TODO: tests, update README
 
 if __name__ == "__main__":
     try:

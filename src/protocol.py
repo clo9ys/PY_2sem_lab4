@@ -7,3 +7,10 @@ class TaskSource(Protocol):
     def get_tasks(self) -> list[Task]:
         """Возвращает список задач"""
         ...
+
+
+@runtime_checkable
+class TaskHandler(Protocol):
+    """Контракт для обработчиков"""
+    async def handle(self, task: Task) -> None:
+        ...

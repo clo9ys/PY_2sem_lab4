@@ -1,18 +1,25 @@
 from src.models import Task, TaskStatus, ValidationError
-from typing import Iterable, Iterator
+from typing import Iterable, Iterator, Optional, AsyncIterator
 from src.logger import make_logger
+import asyncio
 
 logger = make_logger()
 
 class TaskQueue:
     def __init__(self, tasks: Iterable[Task] | None = None):
         self._tasks: list[Task] = list(tasks) if tasks else []
+        self._async_queue: asyncio.Queue[Optional[Task]] = asyncio.Queue()
+
+        if tasks:
+            for task in tasks:
+                self._async_queue.put_nowait(task)
 
     def add(self, task: Task) -> None:
         if any(t.id == task.id for t in self):
             logger.error(f"Попытка добавить существующую задачу")
             raise ValidationError(f"Задача с ID {task.id} уже существует")
         self._tasks.append(task)
+        self._async_queue.put_nowait(task)
         logger.info(f"Задача {task.id} успешно добавлена")
 
     def remove(self, task_id: str) -> bool:
@@ -44,3 +51,20 @@ class TaskQueue:
 
     def __len__(self):
         return len(self._tasks)
+
+    async def stop(self):
+        await self._async_queue.put(None)
+
+    def __aiter__(self) -> AsyncIterator[Task]:
+        return self
+
+    async def __anext__(self) -> Task:
+        while True:
+            task = await self._async_queue.get()
+            if task is None:
+                raise StopAsyncIteration
+
+            if task in self._tasks:
+                return task
+
+            self._async_queue.task_done()

@@ -49,10 +49,11 @@ class Task:
     priority = PriorityDescriptor()
     link = TaskLink()
 
-    def __init__(self, id: str, title: str, priority: int, status: TaskStatus = TaskStatus.NEW,):
+    def __init__(self, id: str, title: str, priority: int, task_type: str = 'default', status: TaskStatus = TaskStatus.NEW,):
         self.id = id
         self.title = title
         self.priority = priority
+        self.task_type = task_type
         self._status = status
         self._created_at = datetime.now()
 

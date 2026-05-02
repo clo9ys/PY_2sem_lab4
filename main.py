@@ -1,77 +1,98 @@
+import asyncio
 from src.logger import make_logger
 from src.cli import load_data, print_menu, filter_by_status, change_status, add_task
+from src.executor import AsyncExecutor
+from src.handlers import LogTaskHandler, HeavyComputationHandler
 
 logger = make_logger()
 
-def main():
+
+async def main():
     queue = load_data()
-    print(f"Загружено задач: {len(queue)}")
+    print(f"Загружено задач из источников: {len(queue)}")
 
-    while True:
-        print_menu()
-        choice = input(f">>>>>> ").strip()
+    handlers = {
+        "default": LogTaskHandler(),
+        "heavy": HeavyComputationHandler(),
+    }
 
-        match choice:
-            case "1":
-                print("Список задач:")
-                for task in queue:
-                    print(task)
+    async with AsyncExecutor(queue, handlers) as executor:
+        worker_task = asyncio.create_task(executor.run())
 
-            case "2":
-                try:
-                    prio = int(input("Введите минимальный приоритет: "))
-                    print(f"Задачи с приоритетом <= {prio}:")
+        print("\n--- Асинхронный исполнитель запущен в фоновом режиме ---")
 
-                    for task in queue.priority_filter(prio):
-                        print(f"{task}")
+        while True:
+            print_menu()
 
-                except ValueError:
-                    print("Ошибка: приоритет должен быть целым числом от 1 до 10")
+            choice = await asyncio.to_thread(input, ">>>>>> ")
+            choice = choice.strip()
 
-            case "3":
-                filter_by_status(queue)
+            match choice:
+                case "1":
+                    print("\nСписок задач (текущее состояние очереди):")
+                    for task in queue:
+                        print(task)
 
-            case "4":
-                id1 = input("Введите ID задачи: ")
-                task = queue.get_task(id1)
+                case "2":
+                    try:
+                        p_str = await asyncio.to_thread(input, "Введите макс. приоритет (1-10): ")
+                        prio = int(p_str.strip())
+                        print(f"\nЗадачи с приоритетом <= {prio}:")
+                        for task in queue.priority_filter(prio):
+                            print(task)
+                    except ValueError:
+                        print("Ошибка: введите целое число")
 
-                if task:
-                    print(task)
-                else:
-                    print(f"Задача не найдена")
+                case "3":
+                    filter_by_status(queue)
 
-            case "5":
-                change_status(queue)
+                case "4":
+                    id1 = await asyncio.to_thread(input, "Введите ID задачи: ")
+                    task = queue.get_task(id1.strip())
+                    print(task if task else "Задача не найдена")
 
-            case "6":
-                add_task(queue)
+                case "5":
+                    change_status(queue)
 
-            case "7":
-                task_id = input("Введите ID задачи для удаления: ").strip()
-                if queue.remove(task_id):
-                    print(f"Задача {task_id} удалена")
-                else:
-                    print(f"Ошибка: задача с ID {task_id} не существует")
+                case "6":
+                    add_task(queue)
 
-            case "8":
-                total_priority = sum(task.priority for task in queue)
-                average_priority = total_priority / len(queue) if len(queue) != 0 else 0
-                print(f"Количество задач: {len(queue)}")
-                print(f"Средний приоритет задач: {average_priority}")
+                case "7":
+                    tid_raw = await asyncio.to_thread(input, "Введите ID для удаления: ")
+                    task_id = tid_raw.strip()
+                    if queue.remove(task_id):
+                        print(f"Задача {task_id} удалена.")
+                    else:
+                        print(f"Ошибка: задача с ID {task_id} не существует")
 
-            case "0":
-                print("Выход")
-                break
+                case "8":
+                    if len(queue) != 0:
+                        total_priority = sum(task.priority for task in queue)
+                        average_priority = total_priority / len(queue)
+                        print(f"Количество задач: {len(queue)}")
+                        print(f"Средний приоритет задач: {average_priority:.2f}")
+                    else:
+                        print("Очередь пуста.")
 
-            case _:
-                print("Неверный выбор")
+                case "0":
+                    print("Выход из системы...")
+                    break
+
+                case _:
+                    print("Неверный выбор")
+
+        worker_task.cancel()
+        try:
+            await worker_task
+        except asyncio.CancelledError:
+            logger.info("Воркер успешно остановлен.")
 
 
 if __name__ == "__main__":
     try:
-        main()
+        asyncio.run(main())
     except KeyboardInterrupt:
-        print("Завершение работы")
+        print("\nПрограмма принудительно завершена")
     except Exception as e:
-        logger.critical(f"Критическая ошибка: {e}")
+        logger.critical(f"Критическая ошибка: {e}", exc_info=True)
         print(f"Произошла критическая ошибка: {e}")
